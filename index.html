@@ -58,6 +58,24 @@ body { font-family: Arial, sans-serif; background: #f4f6f9; color: #1a1a2e; }
 .ai-btn2 { padding:10px 18px; background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; }
 .ai-btn2.danger { color:#b91c1c; border-color:#fecaca; background:#fff; }
 .ai-btn2:disabled, .save-btn:disabled { opacity:.55; cursor:default; }
+.sw-head { font-size:20px; font-weight:800; color:#1a1a2e; margin:0 0 6px; }
+.sw-lead { font-size:14px; color:#475569; line-height:1.6; margin:0 0 18px; }
+.sw-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:20px; }
+.sw-b { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; font-size:13px; color:#475569; line-height:1.5; }
+.sw-b b { display:block; color:#1a1a2e; font-size:14px; margin-bottom:4px; }
+.sw-cost { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }
+.sw-price { flex:1 1 180px; border:1.5px solid #c7d7ee; border-radius:10px; padding:12px 14px; }
+.sw-price .v { font-size:22px; font-weight:800; color:#1a569a; } .sw-price .l { font-size:12px; color:#64748b; }
+.sw-table { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px; }
+.sw-table th { text-align:right; font-size:12px; color:#64748b; font-weight:700; padding:8px 10px; border-bottom:2px solid #e2e8f0; }
+.sw-table th:first-child, .sw-table td:first-child { text-align:left; }
+.sw-table td { text-align:right; padding:9px 10px; border-bottom:1px solid #eef2f7; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sw-table tr.you td { background:#eff6ff; font-weight:700; }
+.sw-save { color:#166534; font-weight:700; } .sw-more { color:#94a3b8; }
+.sw-note { font-size:12px; color:#64748b; line-height:1.6; margin:0 0 16px; }
+.sw-cta { background:#1a569a; color:#fff; border-radius:10px; padding:14px 18px; font-size:14px; line-height:1.5; }
+.sw-cta a { color:#fff; font-weight:700; }
+@media (max-width:600px){ .sw-table { font-size:12px; } .sw-table td, .sw-table th { padding:7px 4px; } .sw-table td:first-child, .sw-table td:last-child { white-space:normal; } }
 #ai-banner { display:none; background:#fef2f2; border:1px solid #fca5a5; border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:13px; color:#7f1d1d; line-height:1.5; }
 .success-msg { color: #3bb273; font-size: 12px; margin-top: 8px; }
 .embed-box { background: #1a1a2e; color: #60a5fa; padding: 16px; border-radius: 8px; font-family: monospace; font-size: 12px; word-break: break-all; margin-bottom: 12px; }
@@ -563,6 +581,7 @@ label.kn-btn input{display:none}
           <h3>Your plan</h3>
           <div id="ai-plan-box" class="ai-text">Loading…</div>
         </div>
+        <div class="card" id="ai-switch-card" style="display:none"></div>
         <div class="card">
           <h3>Your Anthropic account (Plan A)</h3>
           <div id="ai-key-state" class="ai-state">Loading…</div>
@@ -1608,10 +1627,12 @@ function aiRender() {
   let planText;
   if (s.account_type === 'trial') planText = 'Your free trial runs on eMart IT\'s AI account. There is nothing to set up.';
   else if (s.account_type === 'expired') planText = 'Your free trial has ended. Contact eMart IT to choose a plan.';
-  else if (s.paid_plan === 'own_key') planText = 'Your chatbot uses <b>your own Anthropic account</b>. Anthropic bills your card directly for AI usage; eMart IT bills only the fixed monthly maintenance.';
+  else if (s.paid_plan === 'own_key') planText = 'Your chatbot uses <b>your own Anthropic account</b>. Anthropic bills your card directly for AI usage' +
+    ((s.pricing && +s.pricing.plan_a_monthly > 0) ? '; eMart IT bills a fixed ' + aiUsd(+s.pricing.plan_a_monthly) + ' a month.' : '. <b>No monthly fee from eMart IT.</b> If you ever need our help, we quote a one-off service charge for that job first.');
   else planText = 'Your chatbot runs on <b>eMart IT\'s AI account</b>. Usage is included in your monthly eMart IT invoice. You don\'t need an Anthropic account.';
   const pill = s.uses_own_key ? (k.ok ? '<span class="ai-pill ok">AI working</span>' : '<span class="ai-pill bad">Action needed</span>') : '<span class="ai-pill">Managed by eMart IT</span>';
   planBox.innerHTML = '<div class="ai-plan"><span class="ai-plan-name">' + aiEsc(s.plan_label) + '</span>' + pill + '</div><div class="ai-text">' + planText + '</div>';
+  aiRenderSwitch(s);
   // Key state
   const st = document.getElementById('ai-key-state');
   if (k.connected) {
@@ -1628,6 +1649,71 @@ function aiRender() {
   document.getElementById('ai-connect-box').style.display = k.connected ? 'none' : 'block';
   document.getElementById('ai-key-actions').style.display = k.connected ? 'flex' : 'none';
   document.getElementById('ai-key-label').textContent = 'Anthropic API key';
+}
+// "Why switch to Plan A": honest comparison using this client's own chats
+function aiUsd(n) { n = Math.round(n * 100) / 100; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function aiFee(n) { n = Math.round(n * 100) / 100; return Number.isInteger(n) ? '$' + n.toLocaleString('en-US') : aiUsd(n); }
+function aiRenderSwitch(s) {
+  const card = document.getElementById('ai-switch-card');
+  if (!card) return;
+  if (s.paid_plan === 'own_key' || s.uses_own_key || s.account_type === 'expired') { card.style.display = 'none'; return; }
+  const p = s.pricing || {};
+  const rate = +p.plan_b_per_chat || 0.06, min = +p.plan_b_minimum || 0,
+        monthly = +p.plan_a_monthly || 0, ai = +p.ai_cost_per_chat || 0.02;
+  const isTrial = s.account_type === 'trial';
+  const bSetup = +p.plan_b_setup || 0, aSetup = +p.plan_a_setup || 0, switchFee = +p.plan_a_switch || 0;
+  // Trial: Plan A setup vs Plan B setup. Plan B client: only the upgrade fee (the difference).
+  const setup = isTrial ? aSetup : switchFee;            // what Plan A costs them upfront now
+  const extra = isTrial ? Math.max(0, aSetup - bSetup) : switchFee;   // extra upfront vs staying on / choosing Plan B
+  const planB = n => Math.max(min, n * rate), planA = n => n * ai + monthly;
+  const breakEven = rate > ai ? Math.ceil(monthly / (rate - ai)) : 0;
+  const mine = isTrial ? 0 : Math.max(0, +s.chats_this_month || 0);   // trial chats are capped, not a real month
+  const rows = [300, 1000, 3000];
+  if (mine > 0 && rows.indexOf(mine) < 0) rows.push(mine);
+  rows.sort((a, b) => a - b);
+  const body = rows.map(n => {
+    const b = planB(n), a = planA(n), diff = b - a;
+    const res = diff > 0.004
+      ? '<span class="sw-save">save ' + aiUsd(diff) + '/mo</span>' + (extra ? '<br><span style="font-size:11px;color:#64748b">' + (isTrial ? 'extra setup' : 'upgrade') + ' paid back in ' + Math.max(1, Math.ceil(extra / diff)) + ' mo</span>' : '')
+      : '<span class="sw-more">Plan B cheaper by ' + aiUsd(-diff) + '</span>';
+    return '<tr' + (n === mine ? ' class="you"' : '') + '><td>' + n.toLocaleString('en-US') + ' chats' + (n === mine ? ' (you, this month)' : '') +
+      '</td><td>' + aiUsd(b) + '</td><td>' + aiUsd(a) + '</td><td>' + res + '</td></tr>';
+  }).join('');
+  card.innerHTML =
+    '<div class="sw-head">' + (isTrial ? 'Plan A or Plan B? Meet Plan A: your own Claude account' : 'Switch to Plan A: your own Claude account') + '</div>' +
+    (isTrial ? '<p class="sw-lead">When your trial ends you choose: <b>Plan B</b>, where eMart IT runs the AI for you (' + aiFee(bSetup) + ' setup, then ' + aiUsd(rate) + ' per chat), or <b>Plan A</b>, where your chatbot runs on your own Claude account (' + aiFee(aSetup) + ' setup, then no monthly fee from us).</p>' : '') +
+    '<p class="sw-lead">Your chatbot keeps working exactly the same: same answers, same dashboard, same leads. The difference is who pays for the AI. ' +
+    'On Plan A your chatbot runs on <b>your own Anthropic (Claude) account</b>, so you pay the AI\'s real cost directly, with no per-chat price from us.</p>' +
+    '<div class="sw-grid">' +
+      '<div class="sw-b"><b>Pay the real AI cost</b>Anthropic charges your card directly, about ' + aiUsd(ai) + ' per chat today, instead of ' + aiUsd(rate) + ' per chat on Plan B.</div>' +
+      '<div class="sw-b"><b>Every cent visible</b>See each request and charge in your own Anthropic Console. Set your own monthly spend limit.</div>' +
+      (monthly > 0
+        ? '<div class="sw-b"><b>Busy months cost less</b>Your eMart IT fee stays fixed, however many visitors your chatbot talks to.</div>'
+        : '<div class="sw-b"><b>No monthly fee from us</b>Pay ' + aiFee(setup) + ' once' + (isTrial ? '' : ' to upgrade') + '. After that, eMart IT charges nothing per month and nothing per chat.</div>') +
+      '<div class="sw-b"><b>Done with you</b>We set it up together on a 20-minute video call: account, card, spend limit and connection.</div>' +
+    '</div>' +
+    '<div class="sw-cost">' +
+      '<div class="sw-price"><div class="v">' + aiFee(setup) + '</div><div class="l">' + (isTrial
+          ? 'one-time Plan A setup, guided call included (Plan B setup: ' + aiFee(bSetup) + ')'
+          : 'one-time upgrade. You only pay the difference: Plan A setup is ' + aiFee(aSetup) + ' and you already paid ' + aiFee(bSetup) + ' for Plan B') + '</div></div>' +
+      (monthly > 0
+        ? '<div class="sw-price"><div class="v">' + aiUsd(monthly) + '<span style="font-size:13px;font-weight:600">/month</span></div><div class="l">eMart IT maintenance &amp; support</div></div>'
+        : '<div class="sw-price"><div class="v">$0<span style="font-size:13px;font-weight:600">/month</span></div><div class="l">no monthly fee from eMart IT</div></div>') +
+      '<div class="sw-price"><div class="v">~' + aiUsd(ai) + '<span style="font-size:13px;font-weight:600">/chat</span></div><div class="l">AI usage, paid to Anthropic</div></div>' +
+    '</div>' +
+    '<div style="font-weight:700;font-size:14px;margin-bottom:8px;color:#1a1a2e">What a month costs</div>' +
+    '<div style="overflow-x:auto"><table class="sw-table"><thead><tr><th>Chats per month</th><th>Plan B</th><th>Plan A</th><th>Difference</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+    '<p class="sw-note">Plan B: ' + aiUsd(rate) + ' per chat' + (min ? ', minimum ' + aiUsd(min) + ' a month' : '') + '. Plan A: ' +
+      (monthly > 0 ? aiUsd(monthly) + ' a month plus about ' : 'about ') + aiUsd(ai) +
+      ' per chat paid to Anthropic (an estimate: longer chats cost a little more), plus the one-time ' + aiFee(setup) + (isTrial ? ' setup (Plan B setup: ' + aiFee(bSetup) + ')' : ' upgrade') + '. ' +
+      (breakEven ? '<b>Plan A saves money from about ' + breakEven.toLocaleString('en-US') + ' chats a month.</b> Below that, Plan B is usually the better deal and we\'ll tell you so.' : '') +
+      ' All prices in USD.</p>' +
+    (monthly > 0 ? '' :
+      '<div class="sw-b" style="margin-bottom:16px"><b>Support after setup</b>Something not working? Contact eMart IT. Problems caused by our platform are fixed free of charge. ' +
+      'For anything else (help with your Anthropic account, retraining your chatbot, new features or changes you ask for) we quote a one-off service charge for that job before we start, and invoice only once it\'s done.</div>') +
+    '<div class="sw-cta">Interested? Contact eMart IT and we\'ll book your setup call. Nothing changes until your Anthropic account is connected and tested. ' +
+      '<a href="https://emartit.com" target="_blank" rel="noopener">emartit.com →</a></div>';
+  card.style.display = 'block';
 }
 function aiShowReplace() {
   document.getElementById('ai-connect-box').style.display = 'block';
