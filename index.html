@@ -42,6 +42,23 @@ body { font-family: Arial, sans-serif; background: #f4f6f9; color: #1a1a2e; }
 .field-group input:focus, .field-group textarea:focus, .field-group select:focus { border-color: #1a569a; }
 .save-btn { padding: 10px 24px; background: #1a569a; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .save-btn:hover { background: #154a85; }
+/* AI account (Plan A) */
+.ai-plan { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.ai-plan-name { font-size:18px; font-weight:700; color:#1a1a2e; }
+.ai-pill { font-size:12px; font-weight:700; padding:4px 12px; border-radius:999px; background:#e8f0fb; color:#1a569a; }
+.ai-pill.ok { background:#dcfce7; color:#166534; } .ai-pill.bad { background:#fee2e2; color:#991b1b; } .ai-pill.wait { background:#fef3c7; color:#92400e; }
+.ai-text { font-size:13px; color:#555; line-height:1.6; margin-top:10px; }
+.ai-state { border:1.5px solid #e2e8f0; border-radius:10px; padding:14px 16px; margin-bottom:18px; font-size:13px; line-height:1.6; }
+.ai-state.ok { border-color:#86efac; background:#f0fdf4; } .ai-state.bad { border-color:#fca5a5; background:#fef2f2; }
+.ai-state b { font-size:14px; }
+.ai-steps { font-size:13px; color:#555; line-height:1.7; margin:0 0 18px 18px; }
+.ai-msg { font-size:13px; margin-top:12px; min-height:18px; line-height:1.5; }
+.ai-msg.ok { color:#166534; } .ai-msg.bad { color:#b91c1c; }
+.ai-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.ai-btn2 { padding:10px 18px; background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; }
+.ai-btn2.danger { color:#b91c1c; border-color:#fecaca; background:#fff; }
+.ai-btn2:disabled, .save-btn:disabled { opacity:.55; cursor:default; }
+#ai-banner { display:none; background:#fef2f2; border:1px solid #fca5a5; border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:13px; color:#7f1d1d; line-height:1.5; }
 .success-msg { color: #3bb273; font-size: 12px; margin-top: 8px; }
 .embed-box { background: #1a1a2e; color: #60a5fa; padding: 16px; border-radius: 8px; font-family: monospace; font-size: 12px; word-break: break-all; margin-bottom: 12px; }
 .copy-btn { padding: 8px 18px; background: #e8f0fb; color: #1a569a; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -278,6 +295,7 @@ label.kn-btn input{display:none}
       <div class="nav-item" onclick="showPage('embed', this)">🔗 <span>Embed Code</span></div>
       <div class="nav-item" onclick="showPage('leads', this)">📋 <span>My Leads</span><b class="inbox-badge" id="badge-leads"></b></div>
       <div class="nav-item" onclick="showPage('queries', this)">📥 <span>Queries</span><b class="inbox-badge" id="badge-queries"></b></div>
+      <div class="nav-item" onclick="showPage('aiaccount', this)">🔑 <span>AI Account</span></div>
       <div class="nav-item" onclick="showPage('advanced', this)">🔧 <span>Advanced</span></div>
       <div class="sidebar-bottom">
         <div id="sidebar-upgrade" style="display:none;padding:16px" class="sidebar-upgrade-animate">
@@ -298,6 +316,7 @@ label.kn-btn input{display:none}
         <div class="page-title">Welcome back! 👋</div>
         <div class="page-sub" id="welcome-sub">Managing your chatbot</div>
         <div id="trial-banner" style="display:none;margin-bottom:20px"></div>
+        <div id="ai-banner"></div>
         <div id="password-warning" style="display:none;background:#fef3c7;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin-bottom:20px">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <div style="font-size:20px">⚠️</div>
@@ -536,6 +555,42 @@ label.kn-btn input{display:none}
         <div id="queries-list"><div class="inbox-empty">Loading queries…</div></div>
       </div>
 
+      <!-- AI ACCOUNT PAGE (Plan A: own Anthropic key) -->
+      <div id="page-aiaccount" class="hidden">
+        <div class="page-title">AI Account 🔑</div>
+        <div class="page-sub">Which AI account powers your chatbot</div>
+        <div class="card">
+          <h3>Your plan</h3>
+          <div id="ai-plan-box" class="ai-text">Loading…</div>
+        </div>
+        <div class="card">
+          <h3>Your Anthropic account (Plan A)</h3>
+          <div id="ai-key-state" class="ai-state">Loading…</div>
+          <div id="ai-connect-box">
+            <ol class="ai-steps">
+              <li>Sign in at <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> with your business account.</li>
+              <li>Make sure the account has credit: <b>Settings → Billing</b>. We recommend also setting a monthly spend limit under <b>Settings → Limits</b>.</li>
+              <li>Go to <b>API Keys → Create Key</b>, name it <i>eMart IT chatbot</i>, and copy it.</li>
+              <li>Paste it below and click <b>Connect</b>. We send one tiny test message to check it works.</li>
+            </ol>
+            <div class="field-group">
+              <label for="ai-key-input" id="ai-key-label">Anthropic API key</label>
+              <input type="password" id="ai-key-input" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+            </div>
+            <div class="ai-row">
+              <button class="save-btn" id="ai-connect-btn" onclick="aiConnect()">Connect</button>
+            </div>
+          </div>
+          <div class="ai-row" id="ai-key-actions" style="margin-top:4px">
+            <button class="ai-btn2" id="ai-test-btn" onclick="aiTest()">↻ Test connection</button>
+            <button class="ai-btn2" id="ai-replace-btn" onclick="aiShowReplace()">Replace key</button>
+            <button class="ai-btn2 danger" id="ai-remove-btn" onclick="aiDisconnect()">Disconnect</button>
+          </div>
+          <div class="ai-msg" id="ai-msg" role="status"></div>
+          <p class="ai-text" style="margin-top:16px;font-size:12px;color:#64748b">🔒 Your key is stored encrypted. Nobody, including eMart IT, can see it again after you connect it; only the last 4 characters are shown. Never send your key by email or chat.</p>
+        </div>
+      </div>
+
       <!-- ADVANCED PAGE -->
       <div id="page-advanced" class="hidden">
         <div class="page-title">Advanced Settings 🔧</div>
@@ -729,6 +784,7 @@ function showDashboard() {
   loadSettings();
   loadUsage();
   loadInboxCounts();
+  aiLoad();
   fetch(API + '/clients/' + currentClientId + '/trial-status').then(r => r.json()).then(data => {
     const el = document.getElementById('sidebar-upgrade');
     if (el) el.style.display = (data.account_type === 'trial' || data.account_type === 'expired') ? 'block' : 'none';
@@ -736,7 +792,7 @@ function showDashboard() {
 }
 
 function showPage(page, el) {
-  ['overview','analytics','settings','knowledge','branding','preview','embed','leads','queries','advanced'].forEach(p => {
+  ['overview','analytics','settings','knowledge','branding','preview','embed','leads','queries','aiaccount','advanced'].forEach(p => {
     document.getElementById('page-' + p).classList.add('hidden');
   });
   document.getElementById('page-' + page).classList.remove('hidden');
@@ -749,6 +805,7 @@ function showPage(page, el) {
   if (page === 'analytics') loadClientAnalytics();
   if (page === 'knowledge') knLoad();
   if (page === 'queries') loadQueries();
+  if (page === 'aiaccount') aiLoad();
 }
 
 async function loadClientAnalytics() {
@@ -1514,6 +1571,109 @@ async function changePassword() {
   } catch(e) { errEl.textContent='Error: '+e.message; errEl.style.display='block'; }
 }
 
+// ============ AI ACCOUNT (Plan A: own Anthropic key) ============
+// Sign-in goes in a request header, never in the web address. The full key is never shown again.
+let aiState = null;
+function aiHeaders(json) {
+  const h = { 'X-Client-Token': clientToken };
+  if (json) h['Content-Type'] = 'application/json';
+  return h;
+}
+function aiEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function aiMsg(text, ok) { const m = document.getElementById('ai-msg'); if (!m) return; m.textContent = text || ''; m.className = 'ai-msg' + (text ? (ok ? ' ok' : ' bad') : ''); }
+function aiDate(iso) { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+async function aiLoad() {
+  if (!currentClientId || !clientToken) return;
+  try {
+    const res = await fetch(API + '/ai-account/' + currentClientId, { headers: aiHeaders() });
+    if (!res.ok) return;
+    aiState = await res.json();
+    aiRender();
+  } catch (e) { console.log('AI account load error:', e); }
+}
+function aiRender() {
+  const s = aiState; if (!s) return;
+  const k = s.key || {};
+  // Overview banner: only for Plan A clients whose chatbot can't answer
+  const banner = document.getElementById('ai-banner');
+  if (banner) {
+    if (s.needs_attention) {
+      banner.innerHTML = '<b>⚠️ Your chatbot can\'t answer visitors right now.</b><br>' + aiEsc(k.message) +
+        ' <a href="#" onclick="showPage(\'aiaccount\', null);return false" style="color:#b91c1c;font-weight:700">Open AI Account →</a>';
+      banner.style.display = 'block';
+    } else { banner.style.display = 'none'; }
+  }
+  const planBox = document.getElementById('ai-plan-box');
+  if (!planBox) return;
+  let planText;
+  if (s.account_type === 'trial') planText = 'Your free trial runs on eMart IT\'s AI account. There is nothing to set up.';
+  else if (s.account_type === 'expired') planText = 'Your free trial has ended. Contact eMart IT to choose a plan.';
+  else if (s.paid_plan === 'own_key') planText = 'Your chatbot uses <b>your own Anthropic account</b>. Anthropic bills your card directly for AI usage; eMart IT bills only the fixed monthly maintenance.';
+  else planText = 'Your chatbot runs on <b>eMart IT\'s AI account</b>. Usage is included in your monthly eMart IT invoice. You don\'t need an Anthropic account.';
+  const pill = s.uses_own_key ? (k.ok ? '<span class="ai-pill ok">AI working</span>' : '<span class="ai-pill bad">Action needed</span>') : '<span class="ai-pill">Managed by eMart IT</span>';
+  planBox.innerHTML = '<div class="ai-plan"><span class="ai-plan-name">' + aiEsc(s.plan_label) + '</span>' + pill + '</div><div class="ai-text">' + planText + '</div>';
+  // Key state
+  const st = document.getElementById('ai-key-state');
+  if (k.connected) {
+    st.className = 'ai-state ' + (k.ok ? 'ok' : 'bad');
+    st.innerHTML = (k.ok ? '<b>✅ Connected</b>' : '<b>⚠️ Connected, but not working</b>') +
+      ' · key ending <code>••••' + aiEsc(k.last4) + '</code><br>' + aiEsc(k.message) +
+      (k.checked_at ? '<br><span style="color:#64748b">Last checked: ' + aiEsc(aiDate(k.checked_at)) + '</span>' : '');
+  } else {
+    st.className = 'ai-state';
+    st.innerHTML = s.paid_plan === 'own_key'
+      ? '<b>No key connected yet.</b><br>Your chatbot needs your Anthropic key to answer visitors. Follow the steps below.'
+      : '<b>Not needed on your current plan.</b><br>Only for Plan A (own Claude account). If you are switching to Plan A, you can connect your key now; it is used as soon as your plan changes.';
+  }
+  document.getElementById('ai-connect-box').style.display = k.connected ? 'none' : 'block';
+  document.getElementById('ai-key-actions').style.display = k.connected ? 'flex' : 'none';
+  document.getElementById('ai-key-label').textContent = 'Anthropic API key';
+}
+function aiShowReplace() {
+  document.getElementById('ai-connect-box').style.display = 'block';
+  document.getElementById('ai-key-label').textContent = 'New Anthropic API key (replaces the current one once it passes the test)';
+  document.getElementById('ai-key-input').focus();
+}
+function aiBusy(on) { ['ai-connect-btn','ai-test-btn','ai-replace-btn','ai-remove-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; }); }
+async function aiConnect() {
+  const input = document.getElementById('ai-key-input');
+  const key = (input.value || '').trim();
+  if (!key) { aiMsg('Paste your Anthropic API key first.', false); return; }
+  aiBusy(true); aiMsg('Testing your key with Anthropic…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + currentClientId + '/connect', { method: 'POST', headers: aiHeaders(true), body: JSON.stringify({ api_key: key }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { aiMsg(data.detail || 'The key could not be connected. Please try again.', false); return; }
+    input.value = '';
+    aiState = data; aiRender();
+    aiMsg('✅ Connected. Your key works and is stored encrypted.', true);
+  } catch (e) { aiMsg('Could not reach the server. Check your internet connection and try again.', false); }
+  finally { aiBusy(false); }
+}
+async function aiTest() {
+  aiBusy(true); aiMsg('Testing…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + currentClientId + '/test', { method: 'POST', headers: aiHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { aiMsg(data.detail || 'The test could not run.', false); return; }
+    aiState = data; aiRender();
+    aiMsg(data.test_message || '', !!data.success);
+  } catch (e) { aiMsg('Could not reach the server. Please try again.', false); }
+  finally { aiBusy(false); }
+}
+async function aiDisconnect() {
+  const warn = aiState && aiState.uses_own_key ? '\n\nYour chatbot will stop answering visitors until a new key is connected.' : '';
+  if (!confirm('Disconnect your Anthropic key? It will be deleted from eMart IT.' + warn)) return;
+  aiBusy(true);
+  try {
+    const res = await fetch(API + '/ai-account/' + currentClientId, { method: 'DELETE', headers: aiHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { aiMsg(data.detail || 'Could not disconnect. Please try again.', false); return; }
+    aiState = data; aiRender(); aiMsg('Key removed.', true);
+  } catch (e) { aiMsg('Could not reach the server. Please try again.', false); }
+  finally { aiBusy(false); }
+}
+
 function doLogout() {
   clearTimeout(inactivityTimer);
   localStorage.removeItem('emartit_client_id');
@@ -1522,6 +1682,7 @@ function doLogout() {
   localStorage.removeItem('emartit_token');
   clientToken = '';
   currentClientId=null; currentClient=null;
+  aiState = null; const aiB = document.getElementById('ai-banner'); if (aiB) aiB.style.display = 'none';
   document.getElementById('dashboard-page').classList.add('hidden');
   document.getElementById('login-page').classList.remove('hidden');
 }
