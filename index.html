@@ -317,7 +317,7 @@ label.kn-btn input{display:none}
       <div class="nav-item" onclick="showPage('advanced', this)">🔧 <span>Advanced</span></div>
       <div class="sidebar-bottom">
         <div id="sidebar-upgrade" style="display:none;padding:16px" class="sidebar-upgrade-animate">
-          <a href="https://www.emartit.com/subscribe" target="_blank" style="display:block;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;text-align:center;padding:10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">🚀 Upgrade to Paid →</a>
+          <a href="#" onclick="return aiOpenPlans()" style="display:block;background:linear-gradient(135deg,#f59e0b,#d97706);color:white;text-align:center;padding:10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none">🚀 Upgrade to Paid →</a>
         </div>
         <div class="nav-item" onclick="doLogout()">🚪 <span>Logout</span></div>
       </div>
@@ -1113,7 +1113,7 @@ async function loadUsage() {
         </div>
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
           <div style="font-size:13px;color:#64748b">Enjoying the chatbot? Upgrade to keep it running.</div>
-          <a href="https://www.emartit.com/subscribe" target="_blank" class="upgrade-btn-animate" style="background:#1a56a0;color:white;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;display:inline-block">🚀 Upgrade to Paid Plan →</a>
+          <a href="#" onclick="return aiOpenPlans()" class="upgrade-btn-animate" style="background:#1a56a0;color:white;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;display:inline-block">🚀 Upgrade to Paid Plan →</a>
         </div>
       </div>`;
       document.getElementById('stat-status').textContent = '🎯';
@@ -1124,7 +1124,7 @@ async function loadUsage() {
         <div style="font-size:32px;margin-bottom:12px">❌</div>
         <div style="font-size:20px;font-weight:700;color:#991b1b;margin-bottom:8px">Your Free Trial Has Ended</div>
         <div style="font-size:14px;color:#7f1d1d;margin-bottom:20px">Your chatbot is currently inactive.</div>
-        <a href="https://www.emartit.com/subscribe" target="_blank" class="upgrade-btn-animate" style="background:#dc2626;color:white;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;display:inline-block">Subscribe Now →</a>
+        <a href="#" onclick="return aiOpenPlans()" class="upgrade-btn-animate" style="background:#dc2626;color:white;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;display:inline-block">Subscribe Now →</a>
       </div>`;
       document.getElementById('stat-status').textContent = '❌';
       document.getElementById('stat-status-lbl').textContent = 'Trial Expired';
@@ -1639,6 +1639,7 @@ function aiRender() {
     st.className = 'ai-state ' + (k.ok ? 'ok' : 'bad');
     st.innerHTML = (k.ok ? '<b>✅ Connected</b>' : '<b>⚠️ Connected, but not working</b>') +
       ' · key ending <code>••••' + aiEsc(k.last4) + '</code><br>' + aiEsc(k.message) +
+      (!s.uses_own_key ? '<br><span style="color:#64748b">Saved for Plan A. Your chatbot keeps running on eMart IT\'s AI until your Plan A upgrade is paid and activated.</span>' : '') +
       (k.checked_at ? '<br><span style="color:#64748b">Last checked: ' + aiEsc(aiDate(k.checked_at)) + '</span>' : '');
   } else {
     st.className = 'ai-state';
@@ -1656,11 +1657,11 @@ function aiFee(n) { n = Math.round(n * 100) / 100; return Number.isInteger(n) ? 
 function aiRenderSwitch(s) {
   const card = document.getElementById('ai-switch-card');
   if (!card) return;
-  if (s.paid_plan === 'own_key' || s.uses_own_key || s.account_type === 'expired') { card.style.display = 'none'; return; }
+  if (s.uses_own_key || (s.account_type === 'paid' && s.paid_plan === 'own_key')) { card.style.display = 'none'; return; }
   const p = s.pricing || {};
   const rate = +p.plan_b_per_chat || 0.06, min = +p.plan_b_minimum || 0,
         monthly = +p.plan_a_monthly || 0, ai = +p.ai_cost_per_chat || 0.02;
-  const isTrial = s.account_type === 'trial';
+  const isTrial = s.account_type === 'trial' || s.account_type === 'expired';
   const bSetup = +p.plan_b_setup || 0, aSetup = +p.plan_a_setup || 0, switchFee = +p.plan_a_switch || 0;
   // Trial: Plan A setup vs Plan B setup. Plan B client: only the upgrade fee (the difference).
   const setup = isTrial ? aSetup : switchFee;            // what Plan A costs them upfront now
@@ -1711,10 +1712,37 @@ function aiRenderSwitch(s) {
     (monthly > 0 ? '' :
       '<div class="sw-b" style="margin-bottom:16px"><b>Support after setup</b>Something not working? Contact eMart IT. Problems caused by our platform are fixed free of charge. ' +
       'For anything else (help with your Anthropic account, retraining your chatbot, new features or changes you ask for) we quote a one-off service charge for that job before we start, and invoice only once it\'s done.</div>') +
-    '<div class="sw-cta">Interested? Contact eMart IT and we\'ll book your setup call. Nothing changes until your Anthropic account is connected and tested. ' +
-      '<a href="https://emartit.com" target="_blank" rel="noopener">emartit.com →</a></div>';
+    aiRequestBox(s, isTrial, bSetup, setup);
   card.style.display = 'block';
 }
+function aiRequestBox(s, isTrial, bSetup, aFee) {
+  const r = s.request;
+  if (r && r.plan) {
+    return '<div class="sw-cta"><b>✅ Upgrade requested: ' + aiEsc(r.label) + '</b>' + (r.at ? ' (' + aiEsc(new Date(r.at).toLocaleDateString('en-GB')) + ')' : '') +
+      '<br>We\'ll email your invoice' + (r.fee != null ? ' for ' + aiFee(+r.fee) : '') + ' with a secure payment link. Your plan changes as soon as we confirm the payment; until then everything keeps working as it does now.' +
+      (r.plan === 'own_key' && !(s.key && s.key.connected) ? '<br>Tip: you can already connect your Anthropic key below, so Plan A is ready the moment we activate it.' : '') + '</div>';
+  }
+  const btn = (plan, text, primary) => '<button class="' + (primary ? 'save-btn' : 'ai-btn2') + '" style="margin:6px 8px 0 0" onclick="aiRequest(\'' + plan + '\', this)">' + text + '</button>';
+  return '<div class="sw-cta" style="background:#f1f5f9;color:#1a1a2e;border:1px solid #e2e8f0">' +
+    '<b>Ready to upgrade?</b> Choose below. We\'ll email your invoice with a secure payment link (card or bank transfer). ' +
+    'Nothing changes until we confirm the payment.<br>' +
+    (isTrial ? btn('pay_per_use', 'Request Plan B (' + aiFee(bSetup) + ' setup)', false) : '') +
+    btn('own_key', (isTrial ? 'Request Plan A (' : 'Request upgrade to Plan A (') + aiFee(aFee) + ')', true) +
+    '<div class="ai-msg" id="ai-req-msg" role="status"></div></div>';
+}
+async function aiRequest(plan, btn) {
+  const label = plan === 'own_key' ? 'Plan A (own Claude account)' : 'Plan B (pay per use)';
+  if (!confirm('Request ' + label + '?\n\nWe will email you an invoice with a secure payment link. Your plan changes only after the payment is confirmed.')) return;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(API + '/ai-account/' + currentClientId + '/request', { method: 'POST', headers: aiHeaders(true), body: JSON.stringify({ plan: plan }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const m = document.getElementById('ai-req-msg'); if (m) { m.textContent = data.detail || 'Could not send the request. Please try again.'; m.className = 'ai-msg bad'; } return; }
+    aiState = data; aiRender();
+  } catch (e) { const m = document.getElementById('ai-req-msg'); if (m) { m.textContent = 'Could not reach the server. Please try again.'; m.className = 'ai-msg bad'; } }
+  finally { if (btn) btn.disabled = false; }
+}
+function aiOpenPlans() { const n = [...document.querySelectorAll('.nav-item')].find(e => e.textContent.indexOf('AI Account') >= 0); showPage('aiaccount', n || null); return false; }
 function aiShowReplace() {
   document.getElementById('ai-connect-box').style.display = 'block';
   document.getElementById('ai-key-label').textContent = 'New Anthropic API key (replaces the current one once it passes the test)';
@@ -1732,7 +1760,8 @@ async function aiConnect() {
     if (!res.ok) { aiMsg(data.detail || 'The key could not be connected. Please try again.', false); return; }
     input.value = '';
     aiState = data; aiRender();
-    aiMsg('✅ Connected. Your key works and is stored encrypted.', true);
+    aiMsg(data.uses_own_key ? '✅ Connected. Your key works and is stored encrypted.'
+      : '✅ Key tested and saved (encrypted). ' + (data.upgrade_requested ? 'We\'ve sent your Plan A upgrade request to eMart IT; you\'ll receive the invoice by email. ' : '') + 'Plan A starts once the payment is confirmed.', true);
   } catch (e) { aiMsg('Could not reach the server. Check your internet connection and try again.', false); }
   finally { aiBusy(false); }
 }
