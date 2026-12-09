@@ -76,6 +76,18 @@ body { font-family: Arial, sans-serif; background: #f4f6f9; color: #1a1a2e; }
 .sw-cta { background:#1a569a; color:#fff; border-radius:10px; padding:14px 18px; font-size:14px; line-height:1.5; }
 .sw-cta a { color:#fff; font-weight:700; }
 @media (max-width:600px){ .sw-table { font-size:12px; } .sw-table td, .sw-table th { padding:7px 4px; } .sw-table td:first-child, .sw-table td:last-child { white-space:normal; } }
+.pc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:12px; }
+.pc-card { background:#fff; border:1.5px solid #dbe4f0; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:6px; }
+.pc-card.a { border-color:#1a569a; }
+.pc-name { font-size:15px; font-weight:800; color:#1a1a2e; }
+.pc-tag { font-size:11px; font-weight:700; color:#1a569a; background:#e8f0fb; border-radius:999px; padding:2px 9px; align-self:flex-start; }
+.pc-price { font-size:22px; font-weight:800; color:#1a569a; line-height:1.1; }
+.pc-price small { font-size:12px; font-weight:600; color:#64748b; }
+.pc-card ul { margin:4px 0 8px 18px; padding:0; font-size:13px; color:#475569; line-height:1.6; }
+.pc-card .save-btn { margin-top:auto; }
+.pc-foot { font-size:12px; color:#64748b; margin-top:10px; }
+.pc-foot a { color:#1a569a; font-weight:600; }
+.pc-pending { background:#ecfdf5; border:1px solid #86efac; color:#14532d; border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.6; margin-top:10px; }
 #ai-banner { display:none; background:#fef2f2; border:1px solid #fca5a5; border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:13px; color:#7f1d1d; line-height:1.5; }
 .success-msg { color: #3bb273; font-size: 12px; margin-top: 8px; }
 .embed-box { background: #1a1a2e; color: #60a5fa; padding: 16px; border-radius: 8px; font-family: monospace; font-size: 12px; word-break: break-all; margin-bottom: 12px; }
@@ -1111,9 +1123,9 @@ async function loadUsage() {
           <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin-bottom:6px"><span>Trial usage</span><span>${Math.round(pct)}% used</span></div>
           <div style="background:#e5e7eb;border-radius:8px;height:10px"><div style="background:${urgentColor};border-radius:8px;height:10px;width:${pct}%"></div></div>
         </div>
-        <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-          <div style="font-size:13px;color:#64748b">Enjoying the chatbot? Upgrade to keep it running.</div>
-          <a href="#" onclick="return aiOpenPlans()" class="upgrade-btn-animate" style="background:#1a56a0;color:white;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;display:inline-block">🚀 Upgrade to Paid Plan →</a>
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb">
+          <div style="font-size:14px;color:#1a1a2e;font-weight:700;margin-bottom:4px">Enjoying the chatbot? Choose a plan to keep it running.</div>
+          <div class="plan-chooser"></div>
         </div>
       </div>`;
       document.getElementById('stat-status').textContent = '🎯';
@@ -1123,8 +1135,8 @@ async function loadUsage() {
       trialBanner.innerHTML = `<div style="background:#fee2e2;border:2px solid #dc2626;border-radius:14px;padding:24px;text-align:center">
         <div style="font-size:32px;margin-bottom:12px">❌</div>
         <div style="font-size:20px;font-weight:700;color:#991b1b;margin-bottom:8px">Your Free Trial Has Ended</div>
-        <div style="font-size:14px;color:#7f1d1d;margin-bottom:20px">Your chatbot is currently inactive.</div>
-        <a href="#" onclick="return aiOpenPlans()" class="upgrade-btn-animate" style="background:#dc2626;color:white;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;display:inline-block">Subscribe Now →</a>
+        <div style="font-size:14px;color:#7f1d1d;margin-bottom:8px">Your chatbot is currently inactive. Choose a plan to switch it back on.</div>
+        <div class="plan-chooser" style="text-align:left"></div>
       </div>`;
       document.getElementById('stat-status').textContent = '❌';
       document.getElementById('stat-status-lbl').textContent = 'Trial Expired';
@@ -1133,6 +1145,7 @@ async function loadUsage() {
       document.getElementById('stat-status').textContent = '✅';
       document.getElementById('stat-status-lbl').textContent = 'Chatbot Active';
     }
+    if (aiState) aiRender(); else aiLoad();   // fill the Plan A / Plan B chooser
     const hasChangedPassword = localStorage.getItem('emartit_password_changed_' + currentClientId);
     const warningEl = document.getElementById('password-warning');
     if (warningEl) warningEl.style.display = hasChangedPassword ? 'none' : 'block';
@@ -1633,6 +1646,8 @@ function aiRender() {
   const pill = s.uses_own_key ? (k.ok ? '<span class="ai-pill ok">AI working</span>' : '<span class="ai-pill bad">Action needed</span>') : '<span class="ai-pill">Managed by eMart IT</span>';
   planBox.innerHTML = '<div class="ai-plan"><span class="ai-plan-name">' + aiEsc(s.plan_label) + '</span>' + pill + '</div><div class="ai-text">' + planText + '</div>';
   aiRenderSwitch(s);
+  const chooserHtml = (s.account_type === 'trial' || s.account_type === 'expired') ? aiPlanChooser(s) : '';
+  document.querySelectorAll('.plan-chooser').forEach(el => { el.innerHTML = chooserHtml; });
   // Key state
   const st = document.getElementById('ai-key-state');
   if (k.connected) {
@@ -1728,19 +1743,43 @@ function aiRequestBox(s, isTrial, bSetup, aFee) {
     'Nothing changes until we confirm the payment.<br>' +
     (isTrial ? btn('pay_per_use', 'Request Plan B (' + aiFee(bSetup) + ' setup)', false) : '') +
     btn('own_key', (isTrial ? 'Request Plan A (' : 'Request upgrade to Plan A (') + aiFee(aFee) + ')', true) +
-    '<div class="ai-msg" id="ai-req-msg" role="status"></div></div>';
+    '<div class="ai-msg ai-req-msg" role="status"></div></div>';
 }
 async function aiRequest(plan, btn) {
   const label = plan === 'own_key' ? 'Plan A (own Claude account)' : 'Plan B (pay per use)';
   if (!confirm('Request ' + label + '?\n\nWe will email you an invoice with a secure payment link. Your plan changes only after the payment is confirmed.')) return;
+  const box = btn ? btn.closest('.plan-chooser, .sw-cta') : null;
+  const reqMsg = t => { const m = box ? box.querySelector('.ai-req-msg') : null; if (m) { m.textContent = t; m.className = 'ai-msg ai-req-msg bad'; } };
   if (btn) btn.disabled = true;
   try {
     const res = await fetch(API + '/ai-account/' + currentClientId + '/request', { method: 'POST', headers: aiHeaders(true), body: JSON.stringify({ plan: plan }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const m = document.getElementById('ai-req-msg'); if (m) { m.textContent = data.detail || 'Could not send the request. Please try again.'; m.className = 'ai-msg bad'; } return; }
+    if (!res.ok) { reqMsg(data.detail || 'Could not send the request. Please try again.'); return; }
     aiState = data; aiRender();
-  } catch (e) { const m = document.getElementById('ai-req-msg'); if (m) { m.textContent = 'Could not reach the server. Please try again.'; m.className = 'ai-msg bad'; } }
+  } catch (e) { reqMsg('Could not reach the server. Please try again.'); }
   finally { if (btn) btn.disabled = false; }
+}
+// Compact Plan B / Plan A chooser for the Overview banner (trial and ended trial)
+function aiPlanChooser(s) {
+  const p = s.pricing || {}, r = s.request;
+  if (r && r.plan) {
+    return '<div class="pc-pending"><b>✅ Upgrade requested: ' + aiEsc(r.label) + '</b>' + (r.at ? ' (' + aiEsc(new Date(r.at).toLocaleDateString('en-GB')) + ')' : '') +
+      '. Your invoice' + (r.fee != null ? ' for ' + aiFee(+r.fee) : '') + ' is on its way by email. Your plan changes as soon as we confirm the payment. ' +
+      '<a href="#" onclick="return aiOpenPlans()">Details →</a></div>';
+  }
+  const rate = +p.plan_b_per_chat || 0.06, min = +p.plan_b_minimum || 0, ai = +p.ai_cost_per_chat || 0.02;
+  const bSetup = +p.plan_b_setup || 0, aSetup = +p.plan_a_setup || 0, monthlyA = +p.plan_a_monthly || 0;
+  return '<div class="pc-grid">' +
+    '<div class="pc-card"><span class="pc-tag">Easiest</span><div class="pc-name">Plan B: Pay per use</div>' +
+      '<div class="pc-price">' + aiFee(bSetup) + ' <small>one-time setup</small></div>' +
+      '<ul><li>We run the AI for you, nothing to set up</li><li>' + aiUsd(rate) + ' per chat' + (min ? ', minimum ' + aiFee(min) + '/month' : '') + '</li><li>One simple invoice each month</li></ul>' +
+      '<button class="save-btn" onclick="aiRequest(\'pay_per_use\', this)">Request Plan B</button></div>' +
+    '<div class="pc-card a"><span class="pc-tag">Lowest running cost</span><div class="pc-name">Plan A: Own Claude account</div>' +
+      '<div class="pc-price">' + aiFee(aSetup) + ' <small>one-time setup</small></div>' +
+      '<ul><li>Runs on your own Anthropic account</li><li>' + (monthlyA > 0 ? aiFee(monthlyA) + '/month to eMart IT' : 'No monthly fee from eMart IT') + '</li><li>About ' + aiUsd(ai) + ' per chat, paid to Anthropic</li></ul>' +
+      '<button class="save-btn" onclick="aiRequest(\'own_key\', this)">Request Plan A</button></div>' +
+    '</div><div class="pc-foot">We\'ll email your invoice with a secure payment link (card or bank transfer). Nothing changes until the payment is confirmed. ' +
+    '<a href="#" onclick="return aiOpenPlans()">Compare the plans in detail →</a></div><div class="ai-msg ai-req-msg" role="status"></div>';
 }
 function aiOpenPlans() { const n = [...document.querySelectorAll('.nav-item')].find(e => e.textContent.indexOf('AI Account') >= 0); showPage('aiaccount', n || null); return false; }
 function aiShowReplace() {
