@@ -88,6 +88,11 @@ body { font-family: Arial, sans-serif; background: #f4f6f9; color: #1a1a2e; }
 .sw-cta a { color:#fff; font-weight:700; }
 .sw-cta.light { background:#f8fafc; color:#0f172a; border:1px solid #e2e8f0; }
 @media (max-width:600px){ .sw-table { font-size:12px; } .sw-table td, .sw-table th { padding:9px 6px; } .sw-table td:first-child, .sw-table td:last-child { white-space:normal; } }
+.trial-lock-note { display:none; gap:12px; align-items:flex-start; background:#fffbeb; border:1px solid #fcd34d; border-radius:12px; padding:14px 16px; margin:0 0 18px; font-size:13.5px; color:#78350f; line-height:1.55; }
+.trial-lock-note .tl-ic { font-size:18px; line-height:1.2; }
+.trial-lock-note a { color:#92400e; font-weight:700; }
+.locked-page button:disabled, .locked-page input:disabled, .locked-page select:disabled, .locked-page label.kn-btn { opacity:.5; cursor:not-allowed; }
+.locked-page textarea[readonly], .locked-page input[readonly] { background:#f8fafc; color:#475569; }
 .pc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; margin-top:14px; }
 .pc-card { position:relative; background:#fff; border:1px solid #dbe4f0; border-radius:16px; padding:22px 20px 20px; display:flex; flex-direction:column; gap:4px; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 10px 24px rgba(15,23,42,.06); overflow:hidden; }
 .pc-card::before { content:""; position:absolute; left:0; right:0; top:0; height:5px; background:#7aa7dd; }
@@ -1695,6 +1700,7 @@ function aiRender() {
   const pill = s.uses_own_key ? (k.ok ? '<span class="ai-pill ok">AI working</span>' : '<span class="ai-pill bad">Action needed</span>') : '<span class="ai-pill">Managed by eMart IT</span>';
   planBox.innerHTML = '<div class="ai-plan"><span class="ai-plan-name">' + aiEsc(s.plan_label) + '</span>' + pill + '</div><div class="ai-text">' + planText + '</div>';
   aiRenderSwitch(s);
+  if (typeof s.editing_locked === 'boolean') setTrialLock(s.editing_locked);
   const chooserHtml = (s.account_type === 'trial' || s.account_type === 'expired') ? aiPlanChooser(s) : '';
   document.querySelectorAll('.plan-chooser').forEach(el => { el.innerHTML = chooserHtml; });
   // Key state
@@ -1838,6 +1844,44 @@ function aiPlanChooser(s) {
     '</div><div class="pc-foot">We\'ll email your invoice with a secure payment link (card or bank transfer). Nothing changes until the payment is confirmed. ' +
     '<a href="#" onclick="return aiOpenPlans()">Compare the plans in detail →</a></div><div class="ai-msg ai-req-msg" role="status"></div>';
 }
+// ============ TRIAL LOCK (v2.9.1): view-only dashboard until the plan is active ============
+const LOCK_PAGES = ['page-settings', 'page-knowledge', 'page-branding', 'page-advanced'];
+let trialLocked = false, lockObserver = null, lockTimer = null;
+function lockKeep(el) {
+  const t = (el.textContent || el.value || '').trim();
+  return el.classList.contains('keep') || /^(👁|view|show|hide|close|cancel|preview)/i.test(t);
+}
+function applyTrialLock() {
+  LOCK_PAGES.forEach(id => {
+    const pg = document.getElementById(id); if (!pg) return;
+    let note = pg.querySelector(':scope > .trial-lock-note');
+    if (!note) {
+      note = document.createElement('div'); note.className = 'trial-lock-note';
+      note.innerHTML = '<span class="tl-ic">🔒</span><div><b>View only during your free trial.</b> eMart IT sets up and trains your chatbot for you from your documents. ' +
+        'Editing unlocks as soon as your plan is active. <a href="#" onclick="return aiOpenPlans()">See plans →</a></div>';
+      const sub = pg.querySelector('.page-sub');
+      if (sub) sub.after(note); else pg.prepend(note);
+    }
+    note.style.display = trialLocked ? 'flex' : 'none';
+    pg.classList.toggle('locked-page', trialLocked);
+    pg.querySelectorAll('input, textarea, select, button').forEach(el => {
+      if (trialLocked) {
+        if (el.dataset.tl || lockKeep(el)) return;
+        const textLike = el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|email|url|tel|number|search|)$/i.test(el.getAttribute('type') || ''));
+        if (textLike) { if (!el.readOnly) { el.readOnly = true; el.dataset.tl = 'ro'; } }
+        else if (!el.disabled) { el.disabled = true; el.dataset.tl = 'dis'; }
+      } else if (el.dataset.tl) {
+        if (el.dataset.tl === 'ro') el.readOnly = false; else el.disabled = false;
+        delete el.dataset.tl;
+      }
+    });
+  });
+  if (!lockObserver && window.MutationObserver) {
+    lockObserver = new MutationObserver(() => { if (!trialLocked) return; clearTimeout(lockTimer); lockTimer = setTimeout(applyTrialLock, 50); });
+    LOCK_PAGES.forEach(id => { const pg = document.getElementById(id); if (pg) lockObserver.observe(pg, { childList: true, subtree: true }); });
+  }
+}
+function setTrialLock(on) { trialLocked = !!on; applyTrialLock(); }
 function aiOpenPlans() { const n = [...document.querySelectorAll('.nav-item')].find(e => e.textContent.indexOf('AI Account') >= 0); showPage('aiaccount', n || null); return false; }
 function aiShowReplace() {
   document.getElementById('ai-connect-box').style.display = 'block';
@@ -1894,6 +1938,7 @@ function doLogout() {
   clientToken = '';
   currentClientId=null; currentClient=null;
   aiState = null; const aiB = document.getElementById('ai-banner'); if (aiB) aiB.style.display = 'none';
+  setTrialLock(false);
   document.getElementById('dashboard-page').classList.add('hidden');
   document.getElementById('login-page').classList.remove('hidden');
 }
