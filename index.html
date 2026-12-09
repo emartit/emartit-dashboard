@@ -807,6 +807,29 @@ let quickReplies = [];
 let clientAnalyticsChart = null;
 var customAvatarUrl = '';
 let clientToken = localStorage.getItem('emartit_token') || '';
+// v2.9.0 security: the sign-in token travels in a hidden request header (X-Client-Token),
+// never in the web address, so it can't end up in server logs or browser history.
+(function () {
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url);
+      if (url && url.indexOf(API) === 0) {
+        const u = new URL(url);
+        let tok = u.searchParams.get('token');
+        if (tok !== null) u.searchParams.delete('token');
+        if (!tok) tok = clientToken;
+        init = Object.assign({}, init || {});
+        const h = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
+        if (tok && !h.has('X-Client-Token')) h.set('X-Client-Token', tok);
+        init.headers = h;
+        input = u.toString();
+      }
+    } catch (e) { console.log('fetch wrapper:', e); }
+    return _fetch(input, init);
+  };
+})();
+
 
 async function doLogin() {
   const email = document.getElementById('login-email').value;
