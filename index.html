@@ -88,6 +88,23 @@ body { font-family: Arial, sans-serif; background: #f4f6f9; color: #1a1a2e; }
 .sw-cta a { color:#fff; font-weight:700; }
 .sw-cta.light { background:#f8fafc; color:#0f172a; border:1px solid #e2e8f0; }
 @media (max-width:600px){ .sw-table { font-size:12px; } .sw-table td, .sw-table th { padding:9px 6px; } .sw-table td:first-child, .sw-table td:last-child { white-space:normal; } }
+.rq-overlay { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; z-index:1000; padding:16px; }
+.rq-overlay.open { display:flex; }
+.rq-box { background:#fff; border-radius:16px; width:100%; max-width:560px; max-height:92vh; overflow:auto; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+.rq-box h3 { margin:0 0 6px; font-size:19px; color:#0f172a; }
+.rq-sub { margin:0 0 16px; font-size:14px; color:#475569; }
+.rq-opt { border:1.5px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:10px; }
+.rq-opt.on { border-color:#1a569a; background:#f8fbff; }
+.rq-head { display:flex; align-items:center; gap:8px; font-size:14.5px; color:#0f172a; cursor:pointer; }
+.rq-head input { width:18px; height:18px; accent-color:#1a569a; }
+.rq-rec { font-size:11px; font-weight:700; color:#166534; background:#dcfce7; border-radius:999px; padding:2px 8px; }
+.rq-hint { font-size:12.5px; color:#64748b; margin:6px 0 8px 26px; line-height:1.5; }
+.rq-opt textarea { width:calc(100% - 26px); margin-left:26px; padding:9px 12px; border:1.5px solid #dde3ec; border-radius:8px; font:14px monospace; resize:vertical; }
+.rq-opt textarea:disabled { background:#f1f5f9; color:#94a3b8; }
+.rq-consent { display:flex; gap:10px; align-items:flex-start; margin-left:26px; font-size:13px; color:#334155; line-height:1.5; cursor:pointer; }
+.rq-consent input { margin-top:3px; width:16px; height:16px; flex:none; accent-color:#1a569a; }
+.rq-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:12px; }
+.rq-foot { font-size:12px; color:#64748b; margin:12px 0 0; line-height:1.5; }
 .trial-lock-note { display:none; gap:12px; align-items:flex-start; background:#fffbeb; border:1px solid #fcd34d; border-radius:12px; padding:14px 16px; margin:0 0 18px; font-size:13.5px; color:#78350f; line-height:1.55; }
 .trial-lock-note .tl-ic { font-size:18px; line-height:1.2; }
 .trial-lock-note a { color:#92400e; font-weight:700; }
@@ -772,9 +789,46 @@ label.kn-btn input{display:none}
             </div>
           </div>
         </div>
+        <div class="card">
+          <h3>🔒 Where your chatbot may answer</h3>
+          <p style="font-size:13px;color:#555;line-height:1.6;margin-bottom:14px">Add the website(s) where you installed the code, one per line, e.g. <code>mybakery.com</code>. Sub-domains such as <code>www.</code> or <code>shop.</code> are included automatically.
+            Then your chatbot only answers on your own website: if someone copies your code onto another site, it won't answer there and can't use your chats.
+            Leave empty to allow any website (not recommended once your site is live).</p>
+          <div class="ai-state" id="dom-status" style="margin-bottom:14px"></div>
+          <div class="field-group">
+            <label for="dom-input">Your website(s)</label>
+            <textarea id="dom-input" rows="3" spellcheck="false" placeholder="mybakery.com" style="font-family:monospace"></textarea>
+          </div>
+          <div id="dom-any-box" style="display:none;margin:-4px 0 16px">
+            <label class="rq-consent" style="margin-left:0"><input type="checkbox" id="dom-any" class="keep" onchange="domSync()"> <span id="dom-any-text"></span></label>
+          </div>
+          <button class="save-btn keep" id="dom-save" onclick="saveDomains()">Save websites</button>
+          <div class="ai-msg" id="dom-msg" role="status"></div>
+        </div>
       </div>
 
     </div>
+  </div>
+</div>
+
+<!-- UPGRADE REQUEST: WEBSITE CHOICE (v2.9.4) -->
+<div class="rq-overlay" id="rq-modal" onclick="if(event.target===this)rqClose()">
+  <div class="rq-box" role="dialog" aria-modal="true" aria-labelledby="rq-title">
+    <h3 id="rq-title">Request a plan</h3>
+    <p class="rq-sub">One last step: where may your chatbot answer once your paid plan is active?</p>
+    <div class="rq-opt on" id="rq-opt-locked">
+      <label class="rq-head"><input type="radio" name="rq-choice" value="locked" checked onchange="rqSync()"> <b>Only on my website(s)</b> <span class="rq-rec">Recommended</span></label>
+      <div class="rq-hint">If someone copies your chatbot code onto another site, it won't answer there. One website per line; www. and other sub-domains are included.</div>
+      <textarea id="rq-domains" rows="2" spellcheck="false" placeholder="mybakery.com"></textarea>
+    </div>
+    <div class="rq-opt" id="rq-opt-any">
+      <label class="rq-head"><input type="radio" name="rq-choice" value="any" onchange="rqSync()"> <b>On any website</b></label>
+      <div class="rq-hint">For example if you use the chatbot on many different sites.</div>
+      <label class="rq-consent"><input type="checkbox" id="rq-consent"> <span id="rq-consent-text"></span></label>
+    </div>
+    <div class="ai-msg" id="rq-msg" role="status"></div>
+    <div class="rq-actions"><button class="ai-btn2" type="button" onclick="rqClose()">Cancel</button><button class="save-btn" type="button" id="rq-send" onclick="rqSend()">Send request</button></div>
+    <p class="rq-foot">We'll email your invoice with a secure payment link (card or bank transfer). Nothing changes until the payment is confirmed. You can change your websites later in Embed Code.</p>
   </div>
 </div>
 
@@ -891,6 +945,7 @@ function showPage(page, el) {
   if (page === 'knowledge') knLoad();
   if (page === 'queries') loadQueries();
   if (page === 'aiaccount') aiLoad();
+  if (page === 'embed') loadDomains();
 }
 
 async function loadClientAnalytics() {
@@ -1806,19 +1861,50 @@ function aiRequestBox(s, isTrial, bSetup, aFee) {
     btn('own_key', (isTrial ? 'Request Plan A (' : 'Request upgrade to Plan A (') + aiFee(aFee) + ')', true) +
     '<div class="ai-msg ai-req-msg" role="status"></div></div>';
 }
-async function aiRequest(plan, btn) {
-  const label = plan === 'own_key' ? 'Plan A (own Claude account)' : 'Plan B (pay per use)';
-  if (!confirm('Request ' + label + '?\n\nWe will email you an invoice with a secure payment link. Your plan changes only after the payment is confirmed.')) return;
-  const box = btn ? btn.closest('.plan-chooser, .sw-cta') : null;
-  const reqMsg = t => { const m = box ? box.querySelector('.ai-req-msg') : null; if (m) { m.textContent = t; m.className = 'ai-msg ai-req-msg bad'; } };
-  if (btn) btn.disabled = true;
+// v2.9.4: before a paid plan the client chooses where the chatbot may answer
+let rqPlan = null;
+function rqConsentText(plan) {
+  return 'I want my chatbot to work on any website. I understand that anyone who copies my chatbot code can use it, and that those chats are charged ' +
+    (plan === 'own_key' ? 'to my own Anthropic account.' : 'to me on my monthly eMart IT invoice.');
+}
+function aiRequest(plan, btn) {
+  rqPlan = plan;
+  const label = plan === 'own_key' ? 'Plan A: Own Claude account' : 'Plan B: Pay per use';
+  document.getElementById('rq-title').textContent = 'Request ' + label;
+  const w = (aiState && aiState.website) || {};
+  document.getElementById('rq-domains').value = (w.domains || []).join('\n');
+  document.querySelector('input[name=rq-choice][value=' + (w.choice === 'any' ? 'any' : 'locked') + ']').checked = true;
+  document.getElementById('rq-consent').checked = false;
+  document.getElementById('rq-consent-text').textContent = rqConsentText(plan);
+  document.getElementById('rq-msg').textContent = ''; document.getElementById('rq-msg').className = 'ai-msg';
+  rqSync();
+  document.getElementById('rq-modal').classList.add('open');
+  setTimeout(() => { const d = document.getElementById('rq-domains'); if (!d.disabled) d.focus(); }, 50);
+}
+function rqSync() {
+  const any = document.querySelector('input[name=rq-choice]:checked').value === 'any';
+  document.getElementById('rq-domains').disabled = any;
+  document.getElementById('rq-consent').disabled = !any;
+  document.getElementById('rq-opt-locked').classList.toggle('on', !any);
+  document.getElementById('rq-opt-any').classList.toggle('on', any);
+}
+function rqClose() { document.getElementById('rq-modal').classList.remove('open'); }
+async function rqSend() {
+  const any = document.querySelector('input[name=rq-choice]:checked').value === 'any';
+  const domains = document.getElementById('rq-domains').value.trim(), consent = document.getElementById('rq-consent').checked;
+  const msg = document.getElementById('rq-msg'), btn = document.getElementById('rq-send');
+  const bad = t => { msg.textContent = t; msg.className = 'ai-msg bad'; };
+  if (!any && !domains) return bad('Please add your website, e.g. mybakery.com, or choose "On any website".');
+  if (any && !consent) return bad('Please tick the box to confirm you understand how "any website" works.');
+  btn.disabled = true; msg.textContent = 'Sending…'; msg.className = 'ai-msg ok';
   try {
-    const res = await fetch(API + '/ai-account/' + currentClientId + '/request', { method: 'POST', headers: aiHeaders(true), body: JSON.stringify({ plan: plan }) });
+    const res = await fetch(API + '/ai-account/' + currentClientId + '/request', { method: 'POST', headers: aiHeaders(true),
+      body: JSON.stringify({ plan: rqPlan, website_choice: any ? 'any' : 'locked', domains: any ? '' : domains, consent: any && consent }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { reqMsg(data.detail || 'Could not send the request. Please try again.'); return; }
-    aiState = data; aiRender();
-  } catch (e) { reqMsg('Could not reach the server. Please try again.'); }
-  finally { if (btn) btn.disabled = false; }
+    if (!res.ok) return bad(data.detail || 'Could not send the request. Please try again.');
+    rqClose(); aiState = data; aiRender(); loadDomains();
+  } catch (e) { bad('Could not reach the server. Please try again.'); }
+  finally { btn.disabled = false; }
 }
 // Compact Plan B / Plan A chooser for the Overview banner (trial and ended trial)
 function aiPlanChooser(s) {
@@ -1882,6 +1968,51 @@ function applyTrialLock() {
   }
 }
 function setTrialLock(on) { trialLocked = !!on; applyTrialLock(); }
+// ============ WEBSITE LOCK (v2.9.3) ============
+let domInfo = null;
+function domSync() {
+  const any = document.getElementById('dom-any').checked;
+  document.getElementById('dom-input').disabled = any;
+}
+function domRender(d) {
+  domInfo = d || {};
+  const paid = domInfo.account_type === 'paid';
+  const box = document.getElementById('dom-input'), st = document.getElementById('dom-status');
+  box.value = (domInfo.domains || []).join('\n');
+  document.getElementById('dom-any-box').style.display = paid ? 'block' : 'none';
+  document.getElementById('dom-any').checked = domInfo.choice === 'any';
+  const plan = aiState && aiState.paid_plan === 'own_key' ? 'own_key' : 'pay_per_use';
+  document.getElementById('dom-any-text').textContent = rqConsentText(plan);
+  domSync();
+  const when = domInfo.consent_at ? ' (' + new Date(domInfo.consent_at).toLocaleDateString('en-GB') + ')' : '';
+  if (domInfo.choice === 'locked' && (domInfo.domains || []).length) { st.className = 'ai-state ok'; st.innerHTML = '<b>🔒 Locked to your website(s):</b> ' + aiEsc(domInfo.domains.join(', ')) + aiEsc(when); }
+  else if (domInfo.choice === 'any') { st.className = 'ai-state'; st.innerHTML = '<b>🌐 Works on any website.</b> You accepted this' + aiEsc(when) + '. Add your website below to lock it.'; }
+  else if (paid) { st.className = 'ai-state bad'; st.innerHTML = '<b>⚠️ Not set yet.</b> Please add your website, or choose to let your chatbot work on any website.'; }
+  else { st.className = 'ai-state'; st.innerHTML = '<b>Free trial:</b> your chatbot works on any website unless you add one below. Before your paid plan starts, you\'ll choose your website.'; }
+}
+async function loadDomains() {
+  if (!currentClientId || !document.getElementById('dom-input')) return;
+  try {
+    const res = await fetch(API + '/clients/' + currentClientId + '/allowed-domains');
+    if (res.ok) domRender(await res.json());
+  } catch (e) {}
+}
+async function saveDomains() {
+  const any = document.getElementById('dom-any').checked && (domInfo && domInfo.account_type === 'paid');
+  const box = document.getElementById('dom-input'), msg = document.getElementById('dom-msg'), btn = document.getElementById('dom-save');
+  btn.disabled = true; msg.className = 'ai-msg ok'; msg.textContent = 'Saving…';
+  try {
+    const res = await fetch(API + '/clients/' + currentClientId + '/allowed-domains', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domains: any ? '' : box.value, any_website: any, consent: any }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.className = 'ai-msg bad'; msg.textContent = d.detail || 'Could not save. Please try again.'; return; }
+    domRender(d);
+    msg.className = 'ai-msg ok';
+    msg.textContent = d.choice === 'any' ? '✅ Saved. Your chatbot works on any website.' :
+      (d.domains && d.domains.length ? '✅ Saved. Your chatbot now answers only on: ' + d.domains.join(', ') : '✅ Saved. During your free trial your chatbot answers on any website.');
+  } catch (e) { msg.className = 'ai-msg bad'; msg.textContent = 'Could not reach the server. Please try again.'; }
+  finally { btn.disabled = false; }
+}
 function aiOpenPlans() { const n = [...document.querySelectorAll('.nav-item')].find(e => e.textContent.indexOf('AI Account') >= 0); showPage('aiaccount', n || null); return false; }
 function aiShowReplace() {
   document.getElementById('ai-connect-box').style.display = 'block';
